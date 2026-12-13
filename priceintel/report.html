@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PriceIntel AI · Pricing review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#133d38;background:#f3f5f1;font:15px system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{max-width:1180px;margin:auto;padding:0 32px}
+header{background:#103c35;color:white}header>div,.row{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+header>div{height:69px}header b{font-size:20px;letter-spacing:-.6px}header b span{color:#bbeb9f}header small{color:#dcebe1;font-size:13px}
+h1,h2,p{margin:0}h1{font-size:clamp(28px,4vw,39px);line-height:1.15;letter-spacing:-1.6px;font-weight:630}
+h2{font-size:19px;letter-spacing:-.5px}p,small,label,th{color:#57706b}p{line-height:1.55;margin-top:6px;font-size:14px}
+.top{margin:32px 0 22px}form{display:flex;gap:12px;flex-wrap:wrap}label{font-size:12px;font-weight:600}
+select{display:block;margin-top:6px;padding:9px 28px 9px 10px;border:1px solid #c8d6ce;border-radius:7px;color:#183d39;background:white;font:14px system-ui}
+section,.metrics{border:1px solid #dae3da;border-radius:12px;background:white;margin:16px 0;padding:21px 24px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);padding:20px 0}
+.metric{padding:0 22px;border-right:1px solid #e0e8e3;min-width:0}.metric:last-child{border:none}
+.metric span{font-size:13px;color:#526c67}.metric b{display:block;font-size:clamp(26px,3vw,33px);margin:5px 0 2px;letter-spacing:-1px;font-weight:630}
+.metric:last-child b{color:#af4c23}.metric small{font-size:12px}
+#chart{position:relative;display:flex;gap:clamp(2px,.6vw,9px);height:165px;align-items:flex-end;margin:12px 0 0;border-bottom:1px solid #a1b5ac; background:repeating-linear-gradient(to top,transparent 0,transparent 40px,#e6ece8 40px,#e6ece8 41px)}
+.bar{flex:1;background:#217968;min-width:0;border-radius:3px 3px 0 0;border:none;padding:0;cursor:crosshair}
+.bar:hover,.bar:focus{background:#cf682d;outline:2px solid #f6c095}
+#ticks{display:flex;margin-top:7px;color:#5f756d;font-size:12px}#ticks span{flex:1}
+#point{font-weight:600;font-size:14px;color:#276958}.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;white-space:nowrap;margin-top:12px;font-size:14px}
+th,td{text-align:right;padding:11px;border-bottom:1px solid #e7ede8}th{font-size:12px;font-weight:550;background:#f4f7f4}
+th:first-child,td:first-child{text-align:left;padding-left:10px}td:last-child{font-weight:600;color:#a24820}
+footer{margin:20px 0 30px;max-width:900px}footer p{font-size:13px}
+@media(max-width:780px){main,header>div{padding:0 14px}.metrics{grid-template-columns:1fr 1fr;row-gap:22px}.metric{padding:0 12px}.metric:nth-child(2){border:none}section{padding:16px}.top{margin-top:22px}select{max-width:40vw;padding-right:6px}form{gap:8px}header small{font-size:11px}#chart{height:124px}}
+</style>
+<header><div><b>PriceIntel <span>AI</span></b><small>Industrial parts &nbsp; / &nbsp; Synthetic data</small></div></header>
+<main>
+<div class="row top"><div><h1>Pricing review</h1><p id="subtitle"></p></div>
+<form><label>Period<select id="period"><option value="">2023–2025</option><option>2025</option><option>2024</option><option>2023</option></select></label>
+<label>Region<select id="region"><option value="">All regions</option><option value="IN">India</option><option value="APAC">APAC excl. India</option><option value="NA">North America</option><option>EMEA</option><option value="LATAM">Latin America</option></select></label>
+<label>Category<select id="category"><option value="">All categories</option></select></label></form></div>
+<div class="metrics" id="metrics"></div>
+<section><div class="row"><h2>Monthly revenue</h2><div id="point"></div></div>
+<div id="chart"></div><div id="ticks"></div></section>
+<section><h2 id="tableHeading">Below-cost sales by category</h2><p id="finding"></p>
+<div class="scroll"><table><thead><tr><th id="group"></th><th>Revenue</th><th>Gross margin</th><th>Price vs. market</th><th>Below cost</th><th>Gross loss</th></tr></thead><tbody></tbody></table></div></section>
+<footer><p>All amounts in USD. Gross loss sums the shortfall on sales below unit cost. Price vs. market compares realized revenue with the cost of the same basket at the average of two synthetic competitor quotes. The chart starts at zero. Hover over a bar or focus it to see its value.</p></footer>
+</main>
+<script>
+const data=__ROWS__;
+const el=id=>document.getElementById(id);
+const number=x=>x.toLocaleString('en-US');
+const usd=(x,short=false)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',
+ notation:short?'compact':'standard',maximumFractionDigits:short?2:0,minimumFractionDigits:0}).format(x/100);
+const pct=(x,y)=>y?(100*x/y).toFixed(1)+'%':'—';
+const fields=['orders','units','revenue','profit','discount','benchmark','exceptions','shortfall'];
+const sum=rows=>Object.fromEntries(fields.map(k=>[k,rows.reduce((v,r)=>v+r[k],0)]));
+const unique=(rows,key)=>[...new Set(rows.map(r=>r[key]))].sort();
+const grouped=(rows,key)=>unique(rows,key).map(name=>({name,...sum(rows.filter(r=>r[key]===name))}));
+const regions={NA:'North America',EMEA:'EMEA',APAC:'APAC excl. India',IN:'India',LATAM:'Latin America'};
+const date=m=>new Date(m+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'});
+for (const c of unique(data,'category')) el('category').add(new Option(c,c));
+function render(){
+ const cat=el('category').value, region=el('region').value, year=el('period').value;
+ const rows=data.filter(r=>(!cat||r.category===cat)&&(!region||r.region===region)&&r.month.startsWith(year));
+ const t=sum(rows);
+ el('subtitle').textContent=number(t.orders)+' transactions · '+number(t.units)+' units sold · USD';
+ const cards=[['Revenue',usd(t.revenue,true),usd(t.revenue)+' in sales'],
+  ['Gross margin',pct(t.profit,t.revenue),usd(t.profit,true)+' gross profit'],
+  ['Realized discount',pct(t.discount,t.discount+t.revenue),usd(t.discount,true)+' off list'],
+  ['Below-cost sales',number(t.exceptions),usd(t.shortfall)+' gross loss']];
+ el('metrics').innerHTML=cards.map(([title,value,sub])=>'<div class="metric"><span>'+title+'</span><b>'+value+'</b><small>'+sub+'</small></div>').join('');
+ const months=grouped(rows,'month'),peak=Math.max(...months.map(m=>m.revenue));
+ el('chart').replaceChildren();el('ticks').replaceChildren();
+ for(const [i,m] of months.entries()){
+   const b=document.createElement('button'), info=date(m.name)+' · '+usd(m.revenue);
+   b.className='bar';b.style.height=Math.max(1,96*m.revenue/(peak||1))+'%';
+   b.setAttribute('aria-label',info);b.onmouseenter=b.onfocus=()=>el('point').textContent=info;
+   el('chart').append(b);
+   if(m.revenue===peak)el('point').textContent='Peak · '+info;
+   if(i%(year?3:6)===0){let tick=document.createElement('span');tick.textContent=date(m.name).replace(' 20',' ’');el('ticks').append(tick)}
+ }
+ const key=cat&&!region?'region':'category',groups=grouped(rows,key).sort((a,b)=>b.shortfall-a.shortfall);
+ const label=g=>key==='region'?regions[g.name]:g.name;
+ el('group').textContent=key==='region'?'Region':'Category';
+ el('tableHeading').textContent='Below-cost sales by '+key;
+ el('finding').textContent=t.shortfall?label(groups[0])+' accounts for '+pct(groups[0].shortfall,t.shortfall)+' of the gross loss in this selection.':'No sales below cost in this selection.';
+ const body=document.querySelector('tbody');body.replaceChildren();
+ for(const g of groups){
+   const tr=body.insertRow();
+   for(const value of [label(g),usd(g.revenue),pct(g.profit,g.revenue),pct(g.revenue-g.benchmark,g.benchmark),number(g.exceptions),usd(g.shortfall)])tr.insertCell().textContent=value;
+ }
+}
+document.querySelector('form').onchange=render;render();
+</script></html>
